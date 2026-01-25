@@ -15,6 +15,148 @@ DEST_COLOR = (255, 0, 0)  # Red
 TEXT_COLOR = (255, 255, 255)
 CELL_BORDER_WIDTH = 1
 
+# --- UI Helper ---
+def draw_button(screen, rect, text, font, mouse_pos, base_color=(50, 150, 255)):
+    """
+    Draws a button with a breathing outline/text effect.
+    On hover, it becomes solid with a filled BLACK background.
+    """
+    is_hovered = rect.collidepoint(mouse_pos)
+
+    target_surf = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+
+    if is_hovered:
+        pygame.draw.rect(screen, (0, 0, 0), rect, border_radius=15)
+        pygame.draw.rect(screen, WHITE, rect, 2, border_radius=15)
+        text_surf = font.render(text, True, WHITE)
+        text_rect = text_surf.get_rect(center=rect.center)
+        screen.blit(text_surf, text_rect)
+
+    else:
+        time = pygame.time.get_ticks()
+        alpha = int(150 + 100 * math.sin(time / 300.0))
+        breathing_color = (255, 255, 255, alpha)
+
+        pygame.draw.rect(target_surf, breathing_color, (0, 0, rect.width, rect.height), 2, border_radius=15)
+
+        text_raw = font.render(text, True, WHITE)
+        text_alpha = pygame.Surface(text_raw.get_size(), pygame.SRCALPHA)
+        text_alpha.fill((255, 255, 255, alpha))
+        text_raw.blit(text_alpha, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+
+        text_rect = text_raw.get_rect(center=(rect.width // 2, rect.height // 2))
+        target_surf.blit(text_raw, text_rect)
+
+        screen.blit(target_surf, rect.topleft)
+
+
+def draw_static_prompt(screen, text, font, center_pos):
+    """Draws a solid, stationary prompt with a background."""
+    text_surf = font.render(text, True, WHITE)
+    rect = text_surf.get_rect(center=center_pos)
+
+    bg_rect = rect.inflate(20, 10)
+    s = pygame.Surface((bg_rect.width, bg_rect.height), pygame.SRCALPHA)
+    s.fill((0, 0, 0, 150))
+    screen.blit(s, bg_rect.topleft)
+
+    screen.blit(text_surf, rect)
+
+
+def draw_breathing_prompt(screen, text, font, center_pos):
+    """Draws text that pulses in and out of visibility."""
+    text_surf = font.render(text, True, WHITE)
+    alpha_surf = pygame.Surface(text_surf.get_size(), pygame.SRCALPHA)
+
+    time = pygame.time.get_ticks()
+    alpha = int(152.5 + 102.5 * math.sin(time / 300.0))
+
+    alpha_surf.fill((255, 255, 255, alpha))
+    text_surf.blit(alpha_surf, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+
+    rect = text_surf.get_rect(center=center_pos)
+
+    bg_rect = rect.inflate(20, 10)
+    s = pygame.Surface((bg_rect.width, bg_rect.height), pygame.SRCALPHA)
+    s.fill((0, 0, 0, 150))
+    screen.blit(s, bg_rect.topleft)
+
+    screen.blit(text_surf, rect)
+
+def draw_redo_button(screen, rect, mouse_pos, font):
+    """Draws a Restart button top-right. Low alpha normally, full alpha on hover."""
+    is_hovered = rect.collidepoint(mouse_pos)
+    alpha = 255 if is_hovered else 80
+
+    # Updated text to "Restart"
+    text_raw = font.render("Restart", True, WHITE)
+
+    alpha_surf = pygame.Surface(text_raw.get_size(), pygame.SRCALPHA)
+    alpha_surf.fill((255, 255, 255, alpha))
+
+    text_final = text_raw.copy()
+    text_final.blit(alpha_surf, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+
+    text_rect = text_final.get_rect(topright=(rect.right, rect.top))
+    screen.blit(text_final, text_rect)
+
+# --- Popup Helper ---
+def draw_popup(screen, popup_rect, dropdown_rect, start_btn_rect, options, selected_idx, is_open, mouse_pos, font):
+    """
+    Draws the algorithm selection popup with a dropdown and start button.
+    """
+    # 1. Background Box (Modal)
+    pygame.draw.rect(screen, (40, 40, 40), popup_rect, border_radius=15)
+    pygame.draw.rect(screen, WHITE, popup_rect, 2, border_radius=15)
+
+    # Title
+    title_surf = font.render("Select Algorithm", True, WHITE)
+    title_rect = title_surf.get_rect(center=(popup_rect.centerx, popup_rect.top + 40))
+    screen.blit(title_surf, title_rect)
+
+    # 2. Dropdown Main Box
+    pygame.draw.rect(screen, (20, 20, 20), dropdown_rect, border_radius=5)
+    pygame.draw.rect(screen, WHITE, dropdown_rect, 1, border_radius=5)
+
+    # Selected Text
+    current_text = options[selected_idx]
+    text_surf = font.render(current_text, True, WHITE)
+    text_rect = text_surf.get_rect(midleft=(dropdown_rect.left + 10, dropdown_rect.centery))
+    screen.blit(text_surf, text_rect)
+
+    # Arrow Icon
+    arrow_points = [(dropdown_rect.right - 20, dropdown_rect.centery - 5),
+                    (dropdown_rect.right - 10, dropdown_rect.centery - 5),
+                    (dropdown_rect.right - 15, dropdown_rect.centery + 5)]
+    pygame.draw.polygon(screen, WHITE, arrow_points)
+
+    # 3. Start Button
+    # We reuse draw_button for consistency
+    draw_button(screen, start_btn_rect, "Start", font, mouse_pos, base_color=(50, 200, 50))
+
+    # 4. Dropdown Options (Draw Last so they appear on top)
+    if is_open:
+        # Calculate height based on options
+        option_height = dropdown_rect.height
+        total_height = option_height * len(options)
+        menu_rect = pygame.Rect(dropdown_rect.left, dropdown_rect.bottom, dropdown_rect.width, total_height)
+
+        # Background
+        pygame.draw.rect(screen, (30, 30, 30), menu_rect)
+        pygame.draw.rect(screen, WHITE, menu_rect, 1)
+
+        for i, option in enumerate(options):
+            opt_rect = pygame.Rect(dropdown_rect.left, dropdown_rect.bottom + i * option_height, dropdown_rect.width,
+                                   option_height)
+
+            # Hover effect on options
+            if opt_rect.collidepoint(mouse_pos):
+                pygame.draw.rect(screen, (60, 60, 60), opt_rect)
+
+            opt_text = font.render(option, True, WHITE)
+            opt_text_rect = opt_text.get_rect(midleft=(opt_rect.left + 10, opt_rect.centery))
+            screen.blit(opt_text, opt_text_rect)
+            pygame.draw.line(screen, (100, 100, 100), opt_rect.bottomleft, opt_rect.bottomright)
 
 class GridMap:
     def __init__(self, rows, cols):
