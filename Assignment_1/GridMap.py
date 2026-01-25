@@ -164,7 +164,7 @@ class GridMap:
 
         if found:
             self.find_all_paths(self.dest_cell, [self.dest_cell], visited)
-            print(f"Found {len(self.all_shortest_paths)} unique shortest paths.")
+            print(f"Found {len(self.all_shortest_paths)} unique shortest path(s).")
 
             # Generate random distinct colors for each path found
             for _ in range(len(self.all_shortest_paths)):
