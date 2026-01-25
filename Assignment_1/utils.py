@@ -5,11 +5,15 @@ from tkinter import simpledialog, messagebox
 
 # --- Input Handling ---
 def get_grid_dimensions():
+    """
+
+    :return:
+    """
     root = tk.Tk()
     root.withdraw()
     while True:
         try:
-            user_input = simpledialog.askstring("Step 1", "Enter grid size (Rows, Cols)\nFormat: 10,10\nMinimum: 8x8")
+            user_input = simpledialog.askstring("Step 1", "Enter Grid Size!\nFormat: Rows,Cols\nMinimum: 8,8")
             if user_input is None: sys.exit()
             parts = user_input.split(',')
             rows, cols = int(parts[0].strip()), int(parts[1].strip())
@@ -22,6 +26,10 @@ def get_grid_dimensions():
 
 
 def get_obstacle_percentage():
+    """
+
+    :return:
+    """
     root = tk.Tk()
     root.withdraw()
     while True:

@@ -26,6 +26,7 @@ PATH_COLORS = [
     (255, 20, 147)  # Deep Pink
 ]
 
+
 class GridMap:
     def __init__(self, rows, cols):
         self.rows = rows
@@ -95,15 +96,33 @@ class GridMap:
         self.pop_phase = 'growing'
         self.pop_scale = 1.0
 
+    def toggle_obstacle(self, r, c):
+        """Manually toggles a cell state between obstacle and empty."""
+        if (r, c) in self.obstacle_cells:
+            # Remove obstacle
+            self.obstacle_cells.remove((r, c))
+            self.cells[r][c]['type'] = 'empty'
+            self.cells[r][c]['color'] = DARK_BG
+        else:
+            # Add obstacle
+            self.obstacle_cells.append((r, c))
+            self.cells[r][c]['type'] = 'obstacle'
+            self.cells[r][c]['color'] = OBSTACLE_COLOR
+
     def get_cell_from_pos(self, x, y):
         c = x // self.cell_width
         r = y // self.cell_height
         if 0 <= r < self.rows and 0 <= c < self.cols:
-            return (r, c)
+            return r, c
         return None
 
     def is_valid_selection(self, r, c, mode):
+        # Allow selecting obstacles if we are in manual mode (to untoggle them)
+        if mode == 'manual_obstacle':
+            return True
+
         if (r, c) in self.obstacle_cells: return False
+
         if mode == 'start':
             return r == 0
         elif mode == 'dest':
@@ -143,10 +162,7 @@ class GridMap:
 
             if (curr_r, curr_c) == self.dest_cell:
                 found = True
-                break  # Optimization: Stop once dest is hit (optional for just one path, but we need full map for all paths?)
-                # Actually, for "all shortest paths", standard BFS is fine because once we hit dest at depth D,
-                # we don't need D+1. But we must ensure we processed all nodes at depth D-1.
-                # Standard BFS queue order guarantees this.
+                break
 
             for dr, dc in directions:
                 nr, nc = curr_r + dr, curr_c + dc
@@ -161,31 +177,25 @@ class GridMap:
         # 2. Find ALL Shortest Paths (Backtracking)
         self.all_shortest_paths = []
         if found:
-            # We use a recursive function to find all parents
             self.find_all_paths(self.dest_cell, [self.dest_cell], visited)
             print(f"Found {len(self.all_shortest_paths)} unique shortest paths.")
         else:
             print("No Path Found!")
 
     def find_all_paths(self, current_node, current_path, visited_map):
-        # Base Case: Reached Start
         if current_node == self.start_cell:
-            # Add a copy of the reversed path
             self.all_shortest_paths.append(current_path[::-1])
             return
 
         curr_r, curr_c = current_node
         curr_dist = visited_map.get(current_node)
 
-        # Look for neighbors with dist = curr_dist - 1
         directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
 
         for dr, dc in directions:
             nr, nc = curr_r + dr, curr_c + dc
             if (nr, nc) in visited_map:
                 if visited_map[(nr, nc)] == curr_dist - 1:
-                    # Recursive Step
-                    # We pass a new list to avoid reference issues
                     self.find_all_paths((nr, nc), current_path + [(nr, nc)], visited_map)
 
     # --- Animation Updaters ---
@@ -241,9 +251,8 @@ class GridMap:
         return False
 
     def update_path_animation(self):
-        # Find the maximum length among all paths
         if not self.all_shortest_paths: return True
-        max_len = len(self.all_shortest_paths[0])  # All shortest paths have same length
+        max_len = len(self.all_shortest_paths[0])
 
         if self.path_draw_index < max_len:
             self.path_draw_index += 1
@@ -277,8 +286,11 @@ class GridMap:
                 draw_rect.center = (center_x, center_y)
 
                 fill_color = cell['color']
-                if self.hovered_cell == (r, c) and cell['type'] == 'empty':
-                    fill_color = HOVER_COLOR
+                if self.hovered_cell == (r, c) and cell['type'] != 'obstacle':
+                    # Only show hover color if it's not already an obstacle
+                    # (unless in manual mode where we might want to show interaction, but standard logic is fine)
+                    if cell['type'] == 'empty' or state == 'MANUAL_OBSTACLE_SELECTION':
+                        fill_color = HOVER_COLOR
 
                 if cell['type'] != 'empty' or self.hovered_cell == (r, c):
                     pygame.draw.rect(surface, fill_color, draw_rect)
@@ -309,27 +321,16 @@ class GridMap:
 
         # 2. Draw ALL Shortest Paths
         if (state == "ANIMATING_PATH" or state == "DONE_ALL") and self.all_shortest_paths:
-
-            # To make lines visible when they overlap, we can use slightly different offsets or widths
-            # But simpler is to just draw them all. Last drawn is on top.
-            # Using random colors for each path.
-
             for i, path in enumerate(self.all_shortest_paths):
-                # Pick a color based on index
                 color = PATH_COLORS[i % len(PATH_COLORS)]
-
-                # Get points up to current animation index
                 visible_length = min(self.path_draw_index + 1, len(path))
                 points = []
                 for k in range(visible_length):
                     r, c = path[k]
                     cx = self.cells[r][c]['target_x'] + self.cell_width / 2
                     cy = self.cells[r][c]['target_y'] + self.cell_height / 2
-
-                    # Offset slightly based on path index to prevent total overlap
                     offset_x = (i % 3 - 1) * 3
                     offset_y = (i % 3 - 1) * 3
-
                     points.append((cx + offset_x, cy + offset_y))
 
                 if len(points) > 1:
