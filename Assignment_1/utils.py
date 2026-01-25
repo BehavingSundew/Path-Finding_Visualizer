@@ -13,7 +13,7 @@ def get_grid_dimensions():
     root.withdraw()
     while True:
         try:
-            user_input = simpledialog.askstring("Step 1", "Enter Grid Size!\nFormat: Rows,Cols\nMinimum: 8,8")
+            user_input = simpledialog.askstring("Enter Grid Size", "Format: Rows,Cols\nMinimum: 8,8")
             if user_input is None: sys.exit()
             parts = user_input.split(',')
             rows, cols = int(parts[0].strip()), int(parts[1].strip())
@@ -34,7 +34,7 @@ def get_obstacle_percentage():
     root.withdraw()
     while True:
         try:
-            user_input = simpledialog.askstring("Step 2", "Enter Obstacle Percentage (10-20):")
+            user_input = simpledialog.askstring("Enter Obstacle Percentage", "Range: 10-20")
             if user_input is None: return None
             pct = float(user_input)
             if 10 <= pct <= 20:

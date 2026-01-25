@@ -1,3 +1,4 @@
+import math
 from utils import *
 from GridMap import *
 
@@ -9,6 +10,33 @@ def draw_button(screen, rect, text, font, base_color=(50, 150, 255), text_color=
     text_surf = font.render(text, True, text_color)
     text_rect = text_surf.get_rect(center=rect.center)
     screen.blit(text_surf, text_rect)
+
+
+def draw_breathing_prompt(screen, text, font, center_pos):
+    """Draws text that pulses in and out of visibility."""
+    # Create a surface for the text that supports alpha
+    text_surf = font.render(text, True, WHITE)
+    alpha_surf = pygame.Surface(text_surf.get_size(), pygame.SRCALPHA)
+
+    # Calculate alpha using sine wave: range 50 to 255
+    # time.get_ticks() gives milliseconds. Divide by 500 for speed.
+    time = pygame.time.get_ticks()
+    alpha = int(152.5 + 102.5 * math.sin(time / 300.0))  # Oscillates between ~50 and 255
+
+    # Apply alpha
+    alpha_surf.fill((255, 255, 255, alpha))
+    text_surf.blit(alpha_surf, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+
+    # Draw centered
+    rect = text_surf.get_rect(center=center_pos)
+
+    # Draw a slight dark background behind text for better contrast
+    bg_rect = rect.inflate(20, 10)
+    s = pygame.Surface((bg_rect.width, bg_rect.height), pygame.SRCALPHA)
+    s.fill((0, 0, 0, 150))  # Semi-transparent black box
+    screen.blit(s, bg_rect.topleft)
+
+    screen.blit(text_surf, rect)
 
 
 # --- Main Logic ---
@@ -23,17 +51,14 @@ def main():
     grid = GridMap(rows, cols)
     state = "FALLING"
 
-    # Define Buttons
+    # Define Buttons & Fonts
     font_large = pygame.font.SysFont("Arial", 30)
+    font_prompt = pygame.font.SysFont("Arial", 40, bold=True)
 
-    # "Algorithm Start" Button
+    # Buttons
     btn_algo = pygame.Rect(SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 40, 300, 80)
-
-    # "Mode Selection" Buttons
     btn_random = pygame.Rect(SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT // 2 - 40, 200, 80)
     btn_manual = pygame.Rect(SCREEN_WIDTH // 2 + 20, SCREEN_HEIGHT // 2 - 40, 200, 80)
-
-    # "Done" Button (for manual mode) - Placed at bottom center
     btn_done = pygame.Rect(SCREEN_WIDTH // 2 - 100, SCREEN_HEIGHT - 100, 200, 60)
 
     running = True
@@ -45,7 +70,6 @@ def main():
                 running = False
 
             # --- Mouse Interaction ---
-            # 1. Start/Dest Selection
             if state in ["SELECT_START_NODE", "SELECT_DEST_NODE"]:
                 mouse_pos = pygame.mouse.get_pos()
                 cell_pos = grid.get_cell_from_pos(*mouse_pos)
@@ -64,37 +88,29 @@ def main():
                 else:
                     grid.hovered_cell = None
 
-            # 2. Manual Obstacle Selection
             elif state == "MANUAL_OBSTACLE_SELECTION":
                 mouse_pos = pygame.mouse.get_pos()
-
-                # Check for "Done" button click
                 if event.type == pygame.MOUSEBUTTONDOWN and btn_done.collidepoint(event.pos):
-                    # Proceed to next step
                     state = "SELECT_START_NODE"
                     grid.visibility_mode = 'top_row'
                 else:
-                    # Check for Grid Clicks
                     cell_pos = grid.get_cell_from_pos(*mouse_pos)
                     if cell_pos:
                         grid.hovered_cell = cell_pos
                         if event.type == pygame.MOUSEBUTTONDOWN:
-                            # Toggle obstacle
                             grid.toggle_obstacle(*cell_pos)
                     else:
                         grid.hovered_cell = None
 
-            # 3. Mode Selection (Random vs Manual)
             elif state == "SELECT_OBSTACLE_MODE":
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     if btn_random.collidepoint(event.pos):
                         grid.visibility_mode = 'all'
-                        state = "INPUT_OBSTACLES"  # Go to random % input
+                        state = "INPUT_OBSTACLES"
                     elif btn_manual.collidepoint(event.pos):
                         grid.visibility_mode = 'all'
                         state = "MANUAL_OBSTACLE_SELECTION"
 
-            # 4. Algorithm Start
             elif state == "SELECT_ALGORITHM":
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     if btn_algo.collidepoint(event.pos):
@@ -103,11 +119,9 @@ def main():
                         state = "ANIMATING_SEARCH"
 
         # --- State Machine Updates ---
-
         if state == "FALLING":
             if grid.update_falling_animation():
                 pygame.time.delay(500)
-                # Instead of going straight to input, go to mode selection
                 state = "SELECT_OBSTACLE_MODE"
                 grid.visibility_mode = 'dim_all'
 
@@ -157,6 +171,14 @@ def main():
 
         elif state == "MANUAL_OBSTACLE_SELECTION":
             draw_button(screen, btn_done, "Done", font_large, base_color=(50, 200, 50))
+
+        elif state == "SELECT_START_NODE":
+            # Prompt for Start Node
+            draw_breathing_prompt(screen, "Select Start Node", font_prompt, (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
+
+        elif state == "SELECT_DEST_NODE":
+            # Prompt for Destination Node
+            draw_breathing_prompt(screen, "Select Destination", font_prompt, (SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
 
         elif state == "SELECT_ALGORITHM":
             draw_button(screen, btn_algo, "Start Grassfire", font_large)

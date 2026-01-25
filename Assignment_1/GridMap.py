@@ -15,17 +15,6 @@ DEST_COLOR = (255, 0, 0)  # Red
 TEXT_COLOR = (255, 255, 255)
 CELL_BORDER_WIDTH = 1
 
-# List of bright neon colors for multiple paths
-PATH_COLORS = [
-    (255, 255, 0),  # Yellow
-    (0, 255, 255),  # Cyan
-    (255, 0, 255),  # Magenta
-    (255, 165, 0),  # Orange
-    (50, 205, 50),  # Lime
-    (138, 43, 226),  # Blue Violet
-    (255, 20, 147)  # Deep Pink
-]
-
 
 class GridMap:
     def __init__(self, rows, cols):
@@ -47,6 +36,7 @@ class GridMap:
 
         # Pathfinding State
         self.all_shortest_paths = []  # List of lists (paths)
+        self.path_colors = []  # Stores a unique color for each path
 
         # Animation State
         self.animating_obstacles = False
@@ -99,12 +89,10 @@ class GridMap:
     def toggle_obstacle(self, r, c):
         """Manually toggles a cell state between obstacle and empty."""
         if (r, c) in self.obstacle_cells:
-            # Remove obstacle
             self.obstacle_cells.remove((r, c))
             self.cells[r][c]['type'] = 'empty'
             self.cells[r][c]['color'] = DARK_BG
         else:
-            # Add obstacle
             self.obstacle_cells.append((r, c))
             self.cells[r][c]['type'] = 'obstacle'
             self.cells[r][c]['color'] = OBSTACLE_COLOR
@@ -117,10 +105,7 @@ class GridMap:
         return None
 
     def is_valid_selection(self, r, c, mode):
-        # Allow selecting obstacles if we are in manual mode (to untoggle them)
-        if mode == 'manual_obstacle':
-            return True
-
+        if mode == 'manual_obstacle': return True
         if (r, c) in self.obstacle_cells: return False
 
         if mode == 'start':
@@ -152,7 +137,6 @@ class GridMap:
         # 1. Forward Pass (BFS)
         queue = deque([self.start_cell])
         visited = {self.start_cell: 0}
-
         directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
 
         found = False
@@ -176,9 +160,19 @@ class GridMap:
 
         # 2. Find ALL Shortest Paths (Backtracking)
         self.all_shortest_paths = []
+        self.path_colors = []  # Reset colors
+
         if found:
             self.find_all_paths(self.dest_cell, [self.dest_cell], visited)
             print(f"Found {len(self.all_shortest_paths)} unique shortest paths.")
+
+            # Generate random distinct colors for each path found
+            for _ in range(len(self.all_shortest_paths)):
+                # Generate RGB values between 50 and 255 to ensure visibility on dark bg
+                r = random.randint(50, 255)
+                g = random.randint(50, 255)
+                b = random.randint(50, 255)
+                self.path_colors.append((r, g, b))
         else:
             print("No Path Found!")
 
@@ -189,7 +183,6 @@ class GridMap:
 
         curr_r, curr_c = current_node
         curr_dist = visited_map.get(current_node)
-
         directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
 
         for dr, dc in directions:
@@ -287,8 +280,6 @@ class GridMap:
 
                 fill_color = cell['color']
                 if self.hovered_cell == (r, c) and cell['type'] != 'obstacle':
-                    # Only show hover color if it's not already an obstacle
-                    # (unless in manual mode where we might want to show interaction, but standard logic is fine)
                     if cell['type'] == 'empty' or state == 'MANUAL_OBSTACLE_SELECTION':
                         fill_color = HOVER_COLOR
 
@@ -322,7 +313,12 @@ class GridMap:
         # 2. Draw ALL Shortest Paths
         if (state == "ANIMATING_PATH" or state == "DONE_ALL") and self.all_shortest_paths:
             for i, path in enumerate(self.all_shortest_paths):
-                color = PATH_COLORS[i % len(PATH_COLORS)]
+                # Use stored random color for this specific path
+                if i < len(self.path_colors):
+                    color = self.path_colors[i]
+                else:
+                    color = (255, 255, 255)  # Fallback
+
                 visible_length = min(self.path_draw_index + 1, len(path))
                 points = []
                 for k in range(visible_length):
