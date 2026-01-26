@@ -18,8 +18,16 @@ CELL_BORDER_WIDTH = 1
 # --- UI Helper ---
 def draw_button(screen, rect, text, font, mouse_pos, base_color=(50, 150, 255)):
     """
-    Draws a button with a breathing outline/text effect.
-    On hover, it becomes solid with a filled BLACK background.
+    Draws a standard UI button. It features a "breathing" (pulsing alpha) outline
+    in the idle state and turns solid black with a white border when hovered.
+
+    :param screen: the main Pygame surface to draw on.
+    :param rect: a pygame.Rect object defining the button's position and size.
+    :param text: the string text to display inside the button.
+    :param font: the pygame.font.Font object used to render the text.
+    :param mouse_pos: a tuple (x, y) representing the current mouse cursor position.
+    :param base_color: a tuple (r, g, b) for the base color (mostly overridden by black/white styles in current logic).
+    :return: None
     """
     is_hovered = rect.collidepoint(mouse_pos)
 
@@ -51,7 +59,16 @@ def draw_button(screen, rect, text, font, mouse_pos, base_color=(50, 150, 255)):
 
 
 def draw_static_prompt(screen, text, font, center_pos):
-    """Draws a solid, stationary prompt with a background."""
+    """
+    Draws a stationary text prompt with a semi-transparent dark background.
+    Used for instructions that do not need to grab attention via animation.
+
+    :param screen: the main Pygame surface to draw on.
+    :param text: the string text to display inside the prompt.
+    :param font: the pygame.Font object used to render the text.
+    :param center_pos: a tuple (x, y) for the center coordinate of the prompt.
+    :return: None
+    """
     text_surf = font.render(text, True, WHITE)
     rect = text_surf.get_rect(center=center_pos)
 
@@ -64,7 +81,16 @@ def draw_static_prompt(screen, text, font, center_pos):
 
 
 def draw_breathing_prompt(screen, text, font, center_pos):
-    """Draws text that pulses in and out of visibility."""
+    """
+    Draws a text prompt that pulses in and out of visibility (alpha fading).
+    Used to grab the user's attention for key steps (e.g., selecting Start/End nodes).
+
+    :param screen: the main Pygame surface to draw on.
+    :param text: the string text to display inside the prompt.
+    :param font: the pygame.Font object used to render the text.
+    :param center_pos: a tuple (x, y) for the center coordinate of the prompt.
+    :return: None
+    """
     text_surf = font.render(text, True, WHITE)
     alpha_surf = pygame.Surface(text_surf.get_size(), pygame.SRCALPHA)
 
@@ -84,7 +110,16 @@ def draw_breathing_prompt(screen, text, font, center_pos):
     screen.blit(text_surf, rect)
 
 def draw_redo_button(screen, rect, mouse_pos, font):
-    """Draws a Restart button top-right. Low alpha normally, full alpha on hover."""
+    """
+    Draws the 'Restart' button in the top-right corner.
+    The text is semi-transparent by default and becomes fully opaque on hover.
+
+    :param screen: the main Pygame surface to draw on.
+    :param rect: a pygame.Rect defining the clickable area.
+    :param mouse_pos: a tuple (x, y) representing the current mouse cursor position.
+    :param font: the pygame.Font object used to render the text.
+    :return: None
+    """
     is_hovered = rect.collidepoint(mouse_pos)
     alpha = 255 if is_hovered else 80
 
@@ -103,7 +138,19 @@ def draw_redo_button(screen, rect, mouse_pos, font):
 # --- Popup Helper ---
 def draw_popup(screen, popup_rect, dropdown_rect, start_btn_rect, options, selected_idx, is_open, mouse_pos, font):
     """
-    Draws the algorithm selection popup with a dropdown and start button.
+    Draws the Algorithm Selection Popup, including the modal background,
+    the dropdown menu for selecting algorithms, and the 'Start' button.
+
+    :param screen: the main Pygame surface to draw on.
+    :param popup_rect: pygame.Rect for the main modal window.
+    :param dropdown_rect: pygame.Rect for the dropdown selection box.
+    :param start_btn_rect: pygame.Rect for the Start button.
+    :param options: list of strings representing algorithm names (e.g., ["Grassfire"]).
+    :param selected_idx: integer index of the currently selected option.
+    :param is_open: boolean indicating if the dropdown menu is expanded.
+    :param mouse_pos: a tuple (x, y) representing the current mouse cursor position.
+    :param font: the pygame.Font object used to render the text.
+    :return: None
     """
     # 1. Background Box (Modal)
     pygame.draw.rect(screen, (40, 40, 40), popup_rect, border_radius=15)
@@ -159,6 +206,11 @@ def draw_popup(screen, popup_rect, dropdown_rect, start_btn_rect, options, selec
             pygame.draw.line(screen, (100, 100, 100), opt_rect.bottomleft, opt_rect.bottomright)
 
 class GridMap:
+    """
+    The main controller class for the visualization.
+    It manages the grid cells, animation states, obstacles, user selections,
+    Grassfire algorithm execution, and pathfinding rendering.
+    """
     def __init__(self, rows, cols):
         self.rows = rows
         self.cols = cols
@@ -199,6 +251,11 @@ class GridMap:
         self.font = pygame.font.SysFont("Arial", int(self.cell_height * 0.4))
 
     def init_cells(self):
+        """
+        Initializes the grid structure. Each cell is a dictionary containing
+        its Rect, physical properties (position, speed), type (empty/obstacle),
+        and display properties (color, scale).
+        """
         for r in range(self.rows):
             row_data = []
             for c in range(self.cols):
@@ -220,6 +277,13 @@ class GridMap:
             self.cells.append(row_data)
 
     def generate_obstacles(self, percentage):
+        """
+        Randomly selects a set of cells to become obstacles based on the input percentage.
+        Initiates the obstacle 'pop' animation.
+
+        :param percentage: float between 10-20 indicating obstacle density.
+        :return: None
+        """
         total_cells = self.rows * self.cols
         num_obstacles = math.ceil((percentage / 100) * total_cells)
         all_indices = [(r, c) for r in range(self.rows) for c in range(self.cols)]
@@ -229,7 +293,14 @@ class GridMap:
         self.pop_scale = 1.0
 
     def toggle_obstacle(self, r, c):
-        """Manually toggles a cell state between obstacle and empty."""
+        """
+        Manually switches a specific cell between 'obstacle' and 'empty' states.
+        Used during Manual Obstacle Selection mode.
+
+        :param r: row index
+        :param c: column index
+        :return: None
+        """
         if (r, c) in self.obstacle_cells:
             self.obstacle_cells.remove((r, c))
             self.cells[r][c]['type'] = 'empty'
@@ -240,6 +311,13 @@ class GridMap:
             self.cells[r][c]['color'] = OBSTACLE_COLOR
 
     def get_cell_from_pos(self, x, y):
+        """
+        Converts screen pixel coordinates (mouse position) into grid indices (row, col).
+
+        :param x: mouse x coordinate
+        :param y: mouse y coordinate
+        :return: tuple (row, col) if inside grid, else None.
+        """
         c = x // self.cell_width
         r = y // self.cell_height
         if 0 <= r < self.rows and 0 <= c < self.cols:
@@ -247,6 +325,14 @@ class GridMap:
         return None
 
     def is_valid_selection(self, r, c, mode):
+        """
+        Validates if a cell selection is allowed based on the current mode and assignment constraints.
+
+        :param r: row index
+        :param c: column index
+        :param mode: string ('start', 'dest', or 'manual_obstacle').
+        :return: boolean (True if selection is valid).
+        """
         if mode == 'manual_obstacle': return True
         if (r, c) in self.obstacle_cells: return False
 
@@ -261,6 +347,13 @@ class GridMap:
         return False
 
     def set_start_cell(self, r, c):
+        """
+        Sets the Start Node coordinates and triggers its pop animation.
+
+        :param r: row index
+        :param c: column index
+        :return: None
+        """
         self.start_cell = (r, c)
         self.animating_start = True
         self.pop_phase = 'growing'
@@ -268,6 +361,13 @@ class GridMap:
         self.hovered_cell = None
 
     def set_dest_cell(self, r, c):
+        """
+        Sets the Destination Node coordinates and triggers its pop animation.
+
+        :param r: row index
+        :param c: column index
+        :return: None
+        """
         self.dest_cell = (r, c)
         self.animating_dest = True
         self.pop_phase = 'growing'
@@ -276,6 +376,11 @@ class GridMap:
 
     # --- Core Grassfire Logic ---
     def run_grassfire_algorithm(self):
+        """
+        Executes the Grassfire (Wavefront BFS) algorithm to calculate distances
+        from the Start Node to all reachable cells. If a path exists, it then
+        triggers the backtracking function to find all unique shortest paths.
+        """
         # 1. Forward Pass (BFS)
         queue = deque([self.start_cell])
         visited = {self.start_cell: 0}
@@ -319,6 +424,14 @@ class GridMap:
             print("No Path Found!")
 
     def find_all_paths(self, current_node, current_path, visited_map):
+        """
+        Recursive function to backtrack from Destination to Start, finding ALL possible shortest paths.
+
+        :param current_node: tuple (r, c) of the current cell being checked.
+        :param current_path: list of cells in the current path being built.
+        :param visited_map: dictionary of {(r,c): distance} generated by BFS.
+        :return: None (Results are appended to self.all_shortest_paths).
+        """
         if current_node == self.start_cell:
             self.all_shortest_paths.append(current_path[::-1])
             return
@@ -334,8 +447,13 @@ class GridMap:
                     self.find_all_paths((nr, nc), current_path + [(nr, nc)], visited_map)
 
     # --- Animation Updaters ---
-
     def update_falling_animation(self):
+        """
+        Updates the physics for the initial 'falling boxes' animation.
+        Applies gravity to cell y-positions until they hit their target.
+
+        :return: boolean (True if all cells have landed, False otherwise).
+        """
         all_landed = True
         gravity = 0.5
         for r in range(self.rows):
@@ -352,6 +470,15 @@ class GridMap:
         return all_landed
 
     def update_pop_animation(self, target_cells, color, target_type):
+        """
+        Handles the "Pop -> Change Color -> Shrink" animation for cells
+        (used for Obstacles, Start Node, and Destination Node).
+
+        :param target_cells: list of (r,c) tuples to animate.
+        :param color: the target color to change the cells to.
+        :param target_type: string type to set (e.g., 'obstacle', 'start').
+        :return: boolean (True if animation sequence is complete).
+        """
         speed = 0.05
         done = False
         if self.pop_phase == 'growing':
@@ -370,6 +497,12 @@ class GridMap:
         return done
 
     def update_search_animation(self):
+        """
+        Animates the Grassfire expansion by making distance numbers
+        "breath in" (scale up) layer by layer.
+
+        :return: boolean (True if all layers have been animated).
+        """
         grow_speed = 0.05
         if self.text_scale == 0.0:
             self.layer_cells = [pos for pos, dist in self.bfs_map.items() if dist == self.current_distance_layer]
@@ -386,6 +519,11 @@ class GridMap:
         return False
 
     def update_path_animation(self):
+        """
+        Incrementally draws the shortest path(s) line by line.
+
+        :return: boolean (True if path drawing is complete).
+        """
         if not self.all_shortest_paths: return True
         max_len = len(self.all_shortest_paths[0])
 
@@ -398,6 +536,14 @@ class GridMap:
     # --- Draw ---
 
     def draw(self, surface, state):
+        """
+        Main render function. Draws the grid cells, applied colors/types,
+        text numbers for distances, and the final shortest path lines.
+
+        :param surface: the pygame surface to draw to.
+        :param state: string representation of the current state of the grid (e.g., 'FALLING').
+        :return: None
+        """
         # 1. Draw Cells
         for r in range(self.rows):
             for c in range(self.cols):

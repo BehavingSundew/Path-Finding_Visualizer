@@ -6,8 +6,11 @@ from tkinter import simpledialog, messagebox
 # --- Input Handling ---
 def get_grid_dimensions():
     """
+    This function creates the pop-up that asks the user to enter the grid size.
 
-    :return:
+    There is a constraint to only allow matrices with order >= 8x8.
+
+    :return: rows, cols (returns a comma separated list of two integers - the first: row and the second: column respectively).
     """
     root = tk.Tk()
     root.withdraw()
@@ -27,8 +30,12 @@ def get_grid_dimensions():
 
 def get_obstacle_percentage():
     """
+    This function creates the pop-up that asks the user to enter the obstacle percentage.
 
-    :return:
+    The constraint allows the input to only be between 10 and 20.
+    *The user can input a decimal value!
+
+    :return: the percentage of the obstacles as float (value rounded to the upper bound).
     """
     root = tk.Tk()
     root.withdraw()
